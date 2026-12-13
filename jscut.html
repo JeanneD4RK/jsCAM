@@ -1,0 +1,623 @@
+<!-- Modified 2026 by the jsCAM contributors; see git history. -->
+<!--
+Copyright 2014 Todd Fleming
+
+This file is part of jscut.
+
+jscut is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+jscut is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with jscut.  If not, see <http://www.gnu.org/licenses/>.
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>jsCAM — jscut with laser operations</title>
+    <link rel="icon" href="data:,">
+    <link href="lib/bootstrap-3.1.1/css/bootstrap.min.css" rel="stylesheet">
+    <link href="lib/bootstrap-slider.min.css" rel="stylesheet">
+    <link href="jscut.css" rel="stylesheet">
+</head>
+<body>
+    <!-- Save Settings Modal -->
+    <div class="modal fade" id="save-settings-modal" role="dialog" aria-labelledby="saveSettingsTitle" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
+                    <h4 class="modal-title" id="saveSettingsTitle">
+                        Save Settings
+                    </h4>
+                </div>
+                <div class="modal-body">
+                    <input id="SaveSettings1" aria-label="File name" data-bind="value: saveSettingsFilename">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="saveSettingsBrowser" title="Name it preload.jscut to load it at startup">Save in browser</button>
+                    <button type="button" class="btn btn-primary" id="saveSettingsFile">Save to file</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load settings from Local Storage Modal -->
+    <div class="modal fade" id="load-local-storage-settings-modal" role="dialog" aria-labelledby="loadSettingsTitle" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
+                    <h4 class="modal-title" id="loadSettingsTitle">
+                        Load Settings
+                    </h4>
+                </div>
+                <div class="modal-body">
+                  <p>Select settings:<select id="selectSettings" aria-label="Saved settings" data-bind="options: localStorageSettings, value: loadLocalStorageFilename"></select></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="deleteSettingsPrompt">Delete</button>
+                    <button type="button" class="btn btn-primary" id="loadSettingsBrowser">Load</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete settings from Local Storage Modal -->
+    <div class="modal fade" id="delete-local-storage-settings-modal" role="dialog" aria-labelledby="deleteSettingsTitle" aria-hidden="true">
+        <div class="modal-dialog alert-danger">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
+                    <h4 class="modal-title" id="deleteSettingsTitle">
+                        Delete Settings
+                    </h4>
+                </div>
+                <div class="modal-body">
+                    <p>Delete "<b><span data-bind="text: loadLocalStorageFilename"></span></b>"?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="deleteSettingsConfirm">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Save G-code Modal -->
+    <div class="modal fade" id="save-gcode-modal" role="dialog" aria-labelledby="saveGcodeTitle" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
+                    <h4 class="modal-title" id="saveGcodeTitle">
+                        Save G-code
+                    </h4>
+                </div>
+                <div class="modal-body">
+                    <input id="FileGetGcode1" aria-label="File name" data-bind="value: gcodeFilename">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="saveGcodeFile">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vector text generator -->
+    <div class="modal fade" id="text-generator-modal" tabindex="-1" role="dialog" aria-labelledby="textGeneratorTitle">
+        <div class="modal-dialog generator-dialog"><div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">×</button>
+                <h4 class="modal-title" id="textGeneratorTitle">Vector Text SVG</h4>
+            </div>
+            <div class="modal-body generator-form"><div class="row">
+                <div class="col-sm-5">
+                    <div class="form-group"><label for="generatorText">Text</label><textarea id="generatorText" class="form-control" rows="3" maxlength="1000" data-bind="value: text, valueUpdate: 'input'"></textarea></div>
+                    <div class="form-group"><label for="textOutlineHeight">Outline height (mm)</label><input id="textOutlineHeight" class="form-control" type="number" min="0.01" step="any" data-bind="value: height, valueUpdate: 'input'"></div>
+                    <div class="form-group"><label for="fontSearch">Font</label><input id="fontSearch" class="form-control" placeholder="Search fonts" data-bind="value: fontSearch, valueUpdate: 'input'"></div>
+                    <div class="font-choices" data-bind="foreach: filteredFonts">
+                        <button type="button" class="btn btn-default font-choice" data-bind="click: $parent.chooseFont, css: { active: $parent.fontId() === id }, attr: { 'aria-pressed': $parent.fontId() === id }">
+                            <span data-bind="text: name"></span>
+                            <img loading="lazy" data-bind="attr: { src: preview, alt: name + ' preview' }">
+                        </button>
+                    </div>
+                </div>
+                <div class="col-sm-7">
+                    <p class="help-block" data-bind="visible: loading">Updating preview…</p>
+                    <div class="alert alert-danger" data-bind="visible: error, text: error"></div>
+                    <div class="generator-preview"><img alt="Closed vector text preview" data-bind="visible: result, attr: { src: previewSrc }"></div>
+                    <p class="generator-dimensions" data-bind="text: dimensions"></p>
+                </div>
+            </div></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-bind="click: refresh, visible: error">Retry</button>
+                <button type="button" class="btn btn-default" data-bind="click: downloadSvg, enable: result">Download SVG</button>
+                <button type="button" class="btn btn-primary" data-bind="click: addSvg, enable: result">Add to workspace</button>
+            </div>
+        </div></div>
+    </div>
+
+    <!-- Material test generator -->
+    <div class="modal fade" id="material-test-modal" tabindex="-1" role="dialog" aria-labelledby="materialTestTitle">
+        <div class="modal-dialog generator-dialog"><div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">×</button>
+                <h4 class="modal-title" id="materialTestTitle">Laser Material Test</h4>
+            </div>
+            <div class="modal-body generator-form"><div class="row">
+                <div class="col-sm-5">
+                    <div class="row">
+                        <div class="col-xs-6 form-group"><label for="testWidth">Final width (mm)</label><input id="testWidth" class="form-control" type="number" min="1" step="any" data-bind="value: width, valueUpdate: 'input'"></div>
+                        <div class="col-xs-6 form-group"><label for="testHeight">Final height (mm)</label><input id="testHeight" class="form-control" type="number" min="1" step="any" data-bind="value: height, valueUpdate: 'input'"></div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-6">
+                            <label>Power lines (%)</label>
+                            <div class="test-values" data-bind="foreach: rows">
+                                <div class="test-value-row"><input class="form-control" type="number" min="0" max="100" step="any" aria-label="Line power percent" data-bind="value: value, valueUpdate: 'input'"><button class="btn btn-default" type="button" aria-label="Remove power line" data-bind="click: $parent.removeLine, enable: $parent.rows().length > 1">×</button></div>
+                            </div>
+                            <button type="button" class="btn btn-default btn-sm" data-bind="click: addLine, enable: rows().length < maxGrid">Add line</button>
+                        </div>
+                        <div class="col-xs-6">
+                            <label>Speed columns (mm/min)</label>
+                            <div class="test-values" data-bind="foreach: columns">
+                                <div class="test-value-row"><input class="form-control" type="number" min="0.0001" step="any" aria-label="Column speed mm per minute" data-bind="value: value, valueUpdate: 'input'"><button class="btn btn-default" type="button" aria-label="Remove speed column" data-bind="click: $parent.removeColumn, enable: $parent.columns().length > 1">×</button></div>
+                            </div>
+                            <button type="button" class="btn btn-default btn-sm" data-bind="click: addColumn, enable: columns().length < maxGrid">Add column</button>
+                        </div>
+                    </div>
+                    <div class="test-presets">
+                        <button type="button" class="btn btn-default btn-xs" data-bind="click: lowPower">5 / 10 / 25%</button>
+                        <button type="button" class="btn btn-default btn-xs" data-bind="click: highPower">50 / 75 / 100%</button>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-6 form-group"><label for="testSpacing">Line spacing (mm)</label><input id="testSpacing" class="form-control" type="number" min="0.001" step="any" data-bind="value: spacing, valueUpdate: 'input'"></div>
+                        <div class="col-xs-6 form-group"><label for="testPasses">Cell passes</label><input id="testPasses" class="form-control" type="number" min="1" max="1000" step="1" data-bind="value: passes, valueUpdate: 'input'"></div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-6 form-group"><label for="legendSpeed">Legend speed (mm/min)</label><input id="legendSpeed" class="form-control" type="number" min="0.0001" step="any" data-bind="value: labelSpeed, valueUpdate: 'input'"></div>
+                        <div class="col-xs-6 form-group"><label for="legendPower">Legend power (%)</label><input id="legendPower" class="form-control" type="number" min="0.01" max="100" step="any" data-bind="value: labelPower, valueUpdate: 'input'"></div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-6 form-group"><label for="legendHeight">Legend height (mm)</label><input id="legendHeight" class="form-control" type="number" min="0.1" step="any" data-bind="value: textHeight, valueUpdate: 'input'"></div>
+                        <div class="col-xs-6 form-group"><label for="testMaxS">Maximum S ($30)</label><input id="testMaxS" class="form-control" type="number" min="1" step="any" data-bind="value: maxS, valueUpdate: 'input'"></div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-6 form-group"><label for="testMargin">Margin (mm)</label><input id="testMargin" class="form-control" type="number" min="0" step="any" data-bind="value: margin, valueUpdate: 'input'"></div>
+                        <div class="col-xs-6 form-group"><label for="testGap">Cell gap (mm)</label><input id="testGap" class="form-control" type="number" min="0" step="any" data-bind="value: gap, valueUpdate: 'input'"></div>
+                    </div>
+                    <div class="form-group"><label for="legendFont">Legend font</label><select id="legendFont" class="form-control" data-bind="options: fonts, optionsText: 'name', optionsValue: 'id', value: fontId"></select></div>
+                </div>
+                <div class="col-sm-7">
+                    <p class="help-block" data-bind="visible: loading">Updating engraving paths…</p>
+                    <div class="alert alert-danger" data-bind="visible: error, text: error"></div>
+                    <div class="generator-preview material-preview"><img alt="Material test engraving paths" data-bind="visible: result, attr: { src: previewSrc }"></div>
+                    <p class="generator-dimensions" data-bind="text: dimensions"></p>
+                    <p class="help-block">G-code: GRBL laser mode ($32=1), origin bottom-left, no Z moves. Power rises bottom to top.</p>
+                </div>
+            </div></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-bind="click: refresh, visible: error">Retry</button>
+                <button type="button" class="btn btn-default" data-bind="click: downloadSvg, enable: result">Download SVG</button>
+                <button type="button" class="btn btn-default" data-bind="click: addSvg, enable: result">Add to workspace</button>
+                <button type="button" class="btn btn-primary" data-bind="click: downloadGcode, enable: result">Download G-code</button>
+            </div>
+        </div></div>
+    </div>
+
+    <!-- Main layout: fixed to the window, sections in tabs, panes scroll inside. -->
+    <div class="app-layout">
+        <nav class="navbar navbar-default app-navbar" role="navigation">
+            <div class="navbar-header">
+                <span class="navbar-brand">jsCAM</span>
+            </div>
+            <ul class="nav navbar-nav">
+                <li><a href="#" class="choose-file">Open SVG<input type="file" id="choose-svg-file" accept=".svg,image/svg+xml" multiple></a></li>
+                <li class="dropdown">
+                    <a href="#" class="dropdown-toggle" data-toggle="dropdown">Open Settings<strong class="caret"></strong></a>
+                    <ul class="dropdown-menu">
+                        <li><a href="#" id="openSettingsBrowser">Browser storage…</a></li>
+                        <li><a href="#" class="choose-file">File…<input type="file" id="choose-settings-file"></a></li>
+                    </ul>
+                </li>
+                <li><a href="#" id="saveSettingsLink">Save Settings</a></li>
+                <li><a href="#save-gcode-modal" data-toggle="modal">Save G-code</a></li>
+            </ul>
+        </nav>
+        <div class="app-main">
+            <!-- left -->
+            <aside class="app-sidebar left-column">
+                <div class="sidebar-sections">
+                    <section class="sidebar-section" id="SvgFiles">
+                        <h2 class="sidebar-heading"><button type="button" data-toggle="collapse" data-target="#SvgFilesBody" aria-expanded="true" aria-controls="SvgFilesBody">Files</button></h2>
+                        <div class="sidebar-pane collapse in" id="SvgFilesBody">
+                        <div class="panel-body">
+                            <span class="btn btn-default btn-sm choose-file">Open SVG<input id="choose-svg-files" type="file" accept=".svg,image/svg+xml" multiple aria-label="Open SVG files"></span>
+                            <button type="button" class="btn btn-default btn-sm" data-bind="click: showAll, visible: files().length > 1">Show all</button>
+                            <div class="generator-launch">
+                                <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#text-generator-modal">Vector Text SVG</button>
+                                <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#material-test-modal">Material Test</button>
+                            </div>
+                            <ul class="svg-file-list" data-bind="foreach: files">
+                                <li>
+                                    <div class="svg-file-row">
+                                        <input type="checkbox" data-bind="checked: visible, attr: { 'aria-label': 'Show ' + name }">
+                                        <button type="button" class="btn btn-link svg-file-name" data-bind="text: name, click: $parent.showOnly, attr: { title: 'Show only ' + name }"></button>
+                                        <button type="button" class="close" data-bind="click: $parent.removeFile, attr: { 'aria-label': 'Remove ' + name, title: 'Remove ' + name }"><span aria-hidden="true">×</span></button>
+                                    </div>
+                                    <div class="svg-file-selection" data-bind="visible: visible">
+                                        <button type="button" class="btn btn-default btn-xs" data-bind="click: $parent.selectAll">Select all</button>
+                                        <!-- ko foreach: colors -->
+                                        <button type="button" class="btn btn-default btn-xs" data-bind="click: function () { $parents[1].selectColor($parent, $data); }, attr: { title: 'Select all ' + $data, 'aria-label': 'Select all ' + $data }">
+                                            <span class="svg-color-swatch" aria-hidden="true" data-bind="style: { backgroundColor: $data }"></span>
+                                        </button>
+                                        <!-- /ko -->
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    </section>
+                    <section class="sidebar-section" id="Operations">
+                        <h2 class="sidebar-heading"><button type="button" data-toggle="collapse" data-target="#OperationsBody" aria-expanded="true" aria-controls="OperationsBody">Operations</button></h2>
+                        <div class="sidebar-pane collapse in" id="OperationsBody">
+                        <div class="panel-body">
+                            <table class="table">
+                                <tr>
+                                    <td><label for="pxPerInch">px per inch</label>
+                                    <td><input type="number" step="any" id="pxPerInch" data-bind="value: svgViewModel.pxPerInch">
+                            </table>
+                            <div style="display: inline-block">
+                                <button id="createOperationButton" class="btn btn-default" data-bind="click: addOperation, enable:selectionViewModel.selNumSelected()>0">Create Operation</button>
+                            </div>
+                            <button type="button" class="btn btn-default" data-bind="click: selectionViewModel.clearSelection, enable: selectionViewModel.selNumSelected() > 0">Deselect all</button>
+                        </div>
+                        <div style="display:table">
+                            <div data-bind="foreach: {data: operations, afterRender: hookupOperationPopovers}">
+                                <div style="display:table-row; background-color: #f5f5f5;">
+                                    <div style="display: table-cell; width: 1px; text-align:right"><button type="button" id="opShowDetail" class="btn btn-link btn-xs" aria-label="Show operation details" data-bind="click: toggleDetail, text: showDetail() ? '&#x25bc;' : '&#x25b6;', attr: {'aria-expanded': showDetail() ? 'true' : 'false'}"></button></div>
+                                    <div style="display: table-cell; width: 1px; padding-right: 5px; padding-left: 5px"><input id="opEnabled" type="checkbox" aria-label="Operation enabled" data-bind="checked: enabled" /></div>
+                                    <div style="display: table-cell; width: 1px; padding-right: 5px">
+                                        <select id="opOperation" aria-label="Operation type" data-bind="value: camOp">
+                                            <option>Pocket</option>
+                                            <option>Inside</option>
+                                            <option>Outside</option>
+                                            <option>Engrave</option>
+                                            <option>Hole</option>
+                                            <option>Laser Cut</option>
+                                            <option>Laser Engrave</option>
+                                            <option>V Pocket</option>
+                                        </select>
+                                    </div>
+                                    <div style="display: table-cell; width: 1px; padding-right: 5px"><input id="opCutDepth" class="number" aria-label="Cut depth" type="number" step="any" data-bind="visible: camOp()!='V Pocket' && !isLaser(), value: cutDepth"></div>
+                                    <div style="display: table-cell; width: 1px; padding-right: 5px"><label data-bind="visible: camOp()!='V Pocket' && !isLaser()" class="control-label">Deep</label></div>
+                                    <div style="display: table-cell; width: 1000px; padding-right: 5px; text-align:right"><a id="opGenerate" href="#" data-bind="click: generateToolPath">Generate</a></div>
+                                    </div>
+                                <div style="display:table-row" class="alert alert-danger" data-bind="visible: enabled() && camOp()=='V Pocket' && !miscViewModel.loadedCamCpp() && miscViewModel.camCppError().length == 0">
+                                    <div style="display: table-cell"></div>
+                                    <div style="display: table-cell"></div>
+                                    <div style="display: table-cell">Waiting for cam-cpp.js to load.</div>
+                                </div>
+                                <div style="display:table-row" class="alert alert-danger" data-bind="visible: enabled() && camOp()=='V Pocket' && miscViewModel.camCppError().length != 0">
+                                    <div style="display: table-cell"></div>
+                                    <div style="display: table-cell"></div>
+                                    <div style="display: table-cell" data-bind="text: miscViewModel.camCppError()"></div>
+                                </div>
+                                <div style="display:table-row" class="alert alert-danger" data-bind="visible: enabled() && camOp()=='V Pocket' && toolModel.angle() == 180">
+                                    <div style="display: table-cell"></div>
+                                    <div style="display: table-cell"></div>
+                                    <div style="display: table-cell">Set Tool Angle. This operation will not work until tool angle is set.</div>
+                                </div>
+                                <div style="display:table-row" data-bind="visible: showDetail">
+                                    <div style="display: table-cell; width: 20px"></div>
+                                    <div style="display: table-cell">
+                                        <table class="table">
+                                            <tr>
+                                                <td><label class="control-label">Name</label>
+                                                <td><input id="opName" aria-label="Operation name" data-bind="value: name">
+                                            <tr data-bind="visible: camOp()!='V Pocket' && camOp()!='Hole' && !isLaser()">
+                                                <td><label class="control-label">Ramp Plunge</label>
+                                                <td><input id="opRamp" type="checkbox" aria-label="Ramp plunge" data-bind="checked: ramp" />
+                                            <tr data-bind="visible: !isLaserCut()">
+                                                <td><label class="control-label">Combine</label>
+                                                <td>
+                                                    <select id="opCombine" aria-label="Combine" data-bind="value: combineOp">
+                                                        <option>Union</option>
+                                                        <option>Intersect</option>
+                                                        <option>Diff</option>
+                                                        <option>Xor</option>
+                                                    </select>
+                                            <tr data-bind="visible: camOp()!='V Pocket' && camOp()!='Hole' && !isLaser()">
+                                                <td><label class="control-label">Direction</label>
+                                                <td>
+                                                    <select id="opDirection" aria-label="Direction" data-bind="value: direction">
+                                                        <option>Conventional</option>
+                                                        <option>Climb</option>
+                                                    </select>
+                                            <tr>
+                                                <td><label class="control-label">Units</label>
+                                                <td><select aria-label="Operation units" data-bind="value: units"><option>inch<option>mm</select>
+                                            <tr data-bind="visible: camOp()!='Engrave' && camOp()!='Hole' && !isLaser()">
+                                                <td><label class="control-label">Margin</label>
+                                                <td><input id="opMargin" type="number" aria-label="Margin" step="any" data-bind="value: margin">
+                                            <tr data-bind="visible: camOp()=='Inside' || camOp()=='Outside'">
+                                                <td><label class="control-label">Width</label>
+                                                <td><input id="opWidth" type="number" aria-label="Width" step="any" data-bind="value: width">
+                                            <tr data-bind="visible: isLaser()">
+                                                <td><label class="control-label">Laser Speed</label>
+                                                <td><input type="number" min="0" step="any" aria-label="Laser speed" data-bind="value: laserRate"> <span data-bind="text: units"></span>/min
+                                            <tr data-bind="visible: isLaser()">
+                                                <td><label class="control-label">Laser Power (%)</label>
+                                                <td><input type="number" min="0" max="100" step="any" aria-label="Laser power percent" data-bind="value: laserPower">
+                                            <tr data-bind="visible: isLaser()">
+                                                <td><label class="control-label">Laser Passes</label>
+                                                <td><input type="number" min="1" max="1000" step="1" aria-label="Laser passes" data-bind="value: laserPasses">
+                                            <tr data-bind="visible: camOp()=='Laser Engrave'">
+                                                <td><label class="control-label">Line Spacing</label>
+                                                <td><input type="number" min="0" step="any" aria-label="Laser engraving line spacing" data-bind="value: laserSpacing"> <span data-bind="text: units"></span>
+                                            <tr><td><td><a href="#" data-bind="click: $root.removeOperation">Delete Operation</a>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    </section>
+                    <section class="sidebar-section" id="Tabs">
+                        <h2 class="sidebar-heading"><button type="button" data-toggle="collapse" data-target="#TabsBody" aria-expanded="true" aria-controls="TabsBody">Tabs</button></h2>
+                        <div class="sidebar-pane collapse in" id="TabsBody">
+                        <div class="panel-body">
+                            <table class="table">
+                                <tr>
+                                    <td><label for="tabsUnits" class="control-label">Units</label>
+                                    <td><select id="tabsUnits" data-bind="value: units"><option>inch<option>mm</select>
+                                <tr>
+                                    <td><label for="tabsMaxCutDepth" class="control-label">Max Cut Depth</label>
+                                    <td><input id="tabsMaxCutDepth" type="number" step="any" data-bind="value: maxCutDepth">
+                            </table>
+                            <div style="display: inline-block">
+                                <button id="createTabsButton" class="btn btn-default" data-bind="click: addTab, enable:selectionViewModel.selNumSelected()>0">Create Tabs</button>
+                            </div>
+                        </div>
+                        <div style="display:table">
+                            <div data-bind="foreach: {data: tabs, afterRender: hookupTabPopovers}">
+                                <div style="display:table-row">
+                                    <div style="display: table-cell; width: 1px; padding-right: 5px; padding-left: 5px"><input id="tabEnabled" type="checkbox" data-bind="checked: enabled" /></div>
+                                    <div style="display: table-cell; width: 1px; padding-right: 5px"><input id="tabMargin" class="number" type="number" step="any" data-bind="value: margin"></div>
+                                    <div style="display: table-cell; width: 1px; padding-right: 5px"><a href="#" data-bind="click: $root.removeTab">Delete</a></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    </section>
+                    <section class="sidebar-section" id="Tool" style="display: none" data-bind="visible: needsToolSettings">
+                        <h2 class="sidebar-heading"><button type="button" data-toggle="collapse" data-target="#ToolBody" aria-expanded="true" aria-controls="ToolBody">Tool <small>(shared by all operations)</small></button></h2>
+                        <div class="sidebar-pane collapse in" id="ToolBody">
+                        <div class="panel-body">
+                            <table class="table">
+                                <tr>
+                                    <td><label for="toolUnits" class="control-label">Units</label>
+                                    <td><select id="toolUnits" data-bind="value: units"><option>inch<option>mm</select>
+                                <tr>
+                                    <td><label for="toolDiameter" class="control-label">Diameter</label>
+                                    <td><span data-bind="text: units"></span>
+                                    <td><input id="toolDiameter" type="number" step="any" data-bind="value: diameter">
+                                <tr>
+                                    <td><label for="toolAngle" class="control-label">Angle</label>
+                                    <td>degrees
+                                    <td><input id="toolAngle" type="number" step="any" data-bind="value: angle">
+                                <tr>
+                                    <td><label for="toolPassDepth" class="control-label">Pass Depth</label>
+                                    <td><span data-bind="text: units"></span>
+                                    <td><input id="toolPassDepth" type="number" step="any" data-bind="value: passDepth">
+                                <tr>
+                                    <td><label for="toolStepOver" class="control-label">Step Over</label>
+                                    <td>
+                                    <td><input id="toolStepOver" type="number" min="0.01" max="1" step="any" data-bind="value: stepover">
+                                <tr>
+                                    <td><label for="toolRapidRate" class="control-label">Rapid</label>
+                                    <td><span data-bind="text: units"></span>/min
+                                    <td><input id="toolRapidRate" type="number" step="any" data-bind="value: rapidRate">
+                                <tr>
+                                    <td><label for="toolPlungeRate" class="control-label">Plunge</label>
+                                    <td><span data-bind="text: units"></span>/min
+                                    <td><input id="toolPlungeRate" type="number" step="any" data-bind="value: plungeRate">
+                                <tr>
+                                    <td><label for="toolCutRate" class="control-label">Cut</label>
+                                    <td><span data-bind="text: units"></span>/min
+                                    <td><input id="toolCutRate" type="number" step="any" data-bind="value: cutRate">
+                            </table>
+                        </div>
+                    </div>
+                    </section>
+                </div>
+            </aside>
+            <!-- center -->
+            <main id="MainSvgDiv" class="app-center">
+                <ul class="nav nav-tabs" role="tablist">
+                    <li class="active"><a href="#svgPanel" data-toggle="tab">Edit Toolpaths</a></li>
+                    <li><a href="#simulatePanel" data-toggle="tab">Simulate G-code</a></li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane active" id="svgPanel">
+                        <div id="svgZoomControls" class="svg-zoom-controls" role="group" aria-label="SVG zoom">
+                                <button type="button" class="btn btn-default btn-sm" title="Zoom out" aria-label="Zoom out" data-bind="click: zoomOut, enable: zoom() > 1"><span class="glyphicon glyphicon-minus" aria-hidden="true"></span></button>
+                                <span class="svg-zoom-level" aria-live="polite" data-bind="text: zoomPercent">100%</span>
+                                <button type="button" class="btn btn-default btn-sm" title="Zoom in" aria-label="Zoom in" data-bind="click: zoomIn, enable: zoom() < 64"><span class="glyphicon glyphicon-plus" aria-hidden="true"></span></button>
+                                <button type="button" class="btn btn-default btn-sm" title="Reset view" data-bind="click: resetZoom">100%</button>
+                                <button type="button" class="btn btn-default btn-sm" title="Rectangle selection (Esc to exit)" aria-label="Rectangle selection" data-bind="click: function () { selectionViewModel.toggleRectMode(); }, css: { active: selectionViewModel.rectMode }, attr: { 'aria-pressed': String(selectionViewModel.rectMode()) }"><span class="glyphicon glyphicon-unchecked" aria-hidden="true"></span> Rectangle select</button>
+                                <select class="form-control input-sm rect-color" title="Shapes to select" aria-label="Rectangle selection filter" data-bind="visible: selectionViewModel.rectMode, options: selectionViewModel.rectColors, optionsCaption: 'Filled shapes', optionsText: function (color) { return color == selectionViewModel.RECT_ALL ? 'All shapes' : '\u25a0 ' + color; }, optionsAfterRender: function (option, color) { if (color && color != selectionViewModel.RECT_ALL) option.style.color = color; }, value: selectionViewModel.rectColor"></select>
+                            </div>
+                        <div id="MainSvgHost" class="svg-host"><svg id="MainSvg" viewBox="0 0 500 500" preserveAspectRatio="xMidYMid meet"></svg></div>
+                    </div>
+                    <div class="tab-pane" id="simulatePanel">
+                            <canvas id="renderPathCanvas" style="border: none;" width="10" height="10"></canvas>
+                            <br /><br /><label for="timeSlider">Time</label> <input id="timeSlider" type="text" data-slider-min="0" data-slider-max="1000" data-slider-step="1" data-slider-value="1000" />
+                            <p class="help-block" data-bind="visible: gcode() == ''">Generate a toolpath to see the simulation.</p>
+                    </div>
+                </div>
+            </main>
+            <!-- right -->
+            <aside class="app-sidebar right-column">
+                <div id="alert_placeholder"></div>
+                <div class="sidebar-sections">
+                    <section class="sidebar-section" id="Material">
+                        <h2 class="sidebar-heading"><button type="button" data-toggle="collapse" data-target="#MaterialBody" aria-expanded="true" aria-controls="MaterialBody">Material</button></h2>
+                        <div class="sidebar-pane collapse in" id="MaterialBody">
+                        <div class="panel-body">
+                            <div class="material-figure">
+                                <svg id="MaterialSvg" class="autoheight" viewBox="0 0 74 35" internalWidth="74" internalHeight="35" />
+                            </div>
+                            <table class="table">
+                                <tr>
+                                    <td>
+                                    <td><a href="#" id="makeAllMm">Make all mm</a>
+                                <tr>
+                                    <td>
+                                    <td><a href="#" id="makeAllInch">Make all inch</a>
+                                <tr>
+                                    <td><label for="selectMatUnits">Units</label>
+                                    <td>
+                                        <select id="selectMatUnits" data-bind="value: matUnits">
+                                            <option>inch</option>
+                                            <option>mm</option>
+                                        </select>
+                                <tr>
+                                    <td><label for="inputMatThickness">Thickness</label>
+                                    <td><input type="number" step="any" id="inputMatThickness" data-bind="value: matThickness" placeholder="Thickness">
+                                <tr>
+                                    <td><label for="selectMatZOrigin">Z Origin</label>
+                                    <td>
+                                        <select id="selectMatZOrigin" data-bind="value: matZOrigin">
+                                            <option>Top</option>
+                                            <option>Bottom</option>
+                                        </select>
+                                <tr>
+                                    <td><label for="inputMatClearance">Clearance</label>
+                                    <td><input type="number" step="any" id="inputMatClearance" data-bind="value: matClearance" placeholder="Clearance">
+                            </table>
+                        </div>
+                    </div>
+                    </section>
+                    <section class="sidebar-section" id="SvgSize">
+                        <h2 class="sidebar-heading"><button type="button" data-toggle="collapse" data-target="#SvgSizeBody" aria-expanded="true" aria-controls="SvgSizeBody">Size</button></h2>
+                        <div class="sidebar-pane collapse in" id="SvgSizeBody">
+                        <div class="panel-body">
+                            <table class="table">
+                                <tr>
+                                    <td><label for="svgFinalWidth">X Width (mm)</label>
+                                    <td><input id="svgFinalWidth" type="number" min="0" step="any" data-bind="value: finalWidth, enable: sourceBounds().width > 0">
+                                <tr>
+                                    <td><label for="svgFinalHeight">Y Height (mm)</label>
+                                    <td><input id="svgFinalHeight" type="number" min="0" step="any" data-bind="value: finalHeight, enable: sourceBounds().height > 0">
+                                <tr>
+                                    <td><label for="svgLinkDimensions">Keep proportions</label>
+                                    <td><input id="svgLinkDimensions" type="checkbox" data-bind="checked: linkDimensions">
+                            </table>
+                            <button type="button" class="btn btn-default btn-sm" title="Resizes all imported shapes and clears generated toolpaths" data-bind="click: applySize, enable: canApplySize">Apply size</button>
+                            <button type="button" class="btn btn-default btn-sm" data-bind="click: resetSize, enable: sourceBounds().width > 0">Reset size</button>
+                        </div>
+                    </div>
+                    </section>
+                    <section class="sidebar-section" id="CurveToLine">
+                        <h2 class="sidebar-heading"><button type="button" data-toggle="collapse" data-target="#CurveToLineBody" aria-expanded="true" aria-controls="CurveToLineBody">Curves</button></h2>
+                        <div class="sidebar-pane collapse in" id="CurveToLineBody">
+                        <div class="panel-body">
+                            <div class="form-horizontal">
+                                <table class="table">
+                                    <tr>
+                                        <td><label for="inputSelMinNumSegments">Minimum Segments</label>
+                                        <td><input type="number" id="inputSelMinNumSegments" data-bind="value: selMinNumSegments" placeholder="Segments">
+                                    <tr>
+                                        <td><label for="inputSelMinSegmentLength">Minimum Segment Length (<span data-bind="text: selMinSegmentLength.units()"></span>)</label>
+                                        <td><input type="number" step="any" id="inputSelMinSegmentLength" data-bind="value: selMinSegmentLength" placeholder="Length">
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    </section>
+                    <section class="sidebar-section" id="GcodeConversion">
+                        <h2 class="sidebar-heading"><button type="button" data-toggle="collapse" data-target="#GcodeConversionBody" aria-expanded="true" aria-controls="GcodeConversionBody">G-code</button></h2>
+                        <div class="sidebar-pane collapse in" id="GcodeConversionBody">
+                        <div class="panel-body">
+                            <div class="form-horizontal">
+                                <table class="table">
+                                    <tr>
+                                        <td><label class="control-label">Units</label>
+                                        <td><select aria-label="G-code units" data-bind="value: units"><option>inch<option>mm</select>
+                                    <tr>
+                                        <td>
+                                        <td colspan="2"><a id="gcodeZeroLowerLeft" href="#" data-bind="click: zeroLowerLeft">Zero lower left</a>
+                                    <tr>
+                                        <td>
+                                        <td colspan="2"><a id="gcodeZeroCenter" href="#" data-bind="click: zeroCenter">Zero center</a>
+                                    <tr>
+                                        <td><label for="gcodeReturn00">Return to 0,0 at end</label>
+                                        <td><input id="gcodeReturn00" type="checkbox" data-bind="checked: returnTo00" />
+                                    <tr>
+                                        <td><label for="gcodeOffsetX">X Offset</label>
+                                        <td><span data-bind="text: units" />
+                                        <td><input type="number" step="any" id="gcodeOffsetX" data-bind="value: offsetX">
+                                    <tr>
+                                        <td><label for="gcodeOffsetY">Y Offset</label>
+                                        <td><span data-bind="text: units" />
+                                        <td><input type="number" step="any" id="gcodeOffsetY" data-bind="value: offsetY">
+                                    <tr data-bind="visible: hasLaserOperations">
+                                        <td><label for="laserMaxS">Laser Maximum S</label>
+                                        <td colspan="2"><input id="laserMaxS" type="number" min="1" step="any" data-bind="value: laserMaxS">
+                                    <tr><td><label class="control-label">Min X</label><td><span data-bind="text: units" /><td><span id="gcodeMinX" data-bind="text: minX" />
+                                    <tr><td><label class="control-label">Max X</label><td><span data-bind="text: units" /><td><span id="gcodeMaxX" data-bind="text: maxX" />
+                                    <tr><td><label class="control-label">Min Y</label><td><span data-bind="text: units" /><td><span id="gcodeMinY" data-bind="text: minY" />
+                                    <tr><td><label class="control-label">Max Y</label><td><span data-bind="text: units" /><td><span id="gcodeMaxY" data-bind="text: maxY" />
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    </section>
+                </div>
+            </aside>
+        </div>
+    </div>
+    <script src="lib/jquery-2.1.1.min.js"></script>
+    <script src="lib/bootstrap-3.1.1/js/bootstrap.min.js"></script>
+    <script src="lib/bootstrap-slider.min.js"></script>
+    <script src="lib/knockout-3.1.0.js"></script>
+    <script src="lib/snap-0.3.0.svg.js"></script>
+    <script src="lib/clipper_unminified-6.1.3.2.js"></script>
+    <script src="lib/gl-matrix-2.2.0-min.js"></script>
+    <script src="lib/webgl-utils.js"></script>
+    <script src="lib/FileSaver.js"></script>
+    <script src="lib/opentype/opentype.min.js"></script>
+    <script src="js/FontCatalog.js"></script>
+    <script src="config.js"></script>
+    <script src="js/path.js"></script>
+    <script src="js/Cam.js"></script>
+    <script src="js/Generators.js"></script>
+    <script src="api/js/parseGcode.js"></script>
+    <script src="js/RenderPath.js"></script>
+    <script src="js/UnitConverter.js"></script>
+    <script src="js/SvgViewModel.js"></script>
+    <script src="js/SvgFilesViewModel.js"></script>
+    <script src="js/MaterialViewModel.js"></script>
+    <script src="js/SelectionViewModel.js"></script>
+    <script src="js/OperationsViewModel.js"></script>
+    <script src="js/TabsViewModel.js"></script>
+    <script src="js/GcodeConversionViewModel.js"></script>
+    <script src="js/GeneratorViewModels.js"></script>
+    <script src="js/jscut.js"></script>
+</body>
+</html>

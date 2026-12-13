@@ -1,0 +1,356 @@
+/* Modified 2026 by the jsCAM contributors; see git history. */
+/* The page never scrolls: sections live in tabs and each pane scrolls inside. */
+html, body {
+    height: 100%;
+    overflow: hidden;
+}
+
+.app-layout {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+.app-navbar {
+    flex: none;
+    margin-bottom: 0;
+    border-radius: 0;
+}
+
+.app-main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 8px;
+    padding: 6px;
+}
+
+.app-sidebar {
+    flex: none;
+    width: 25%;
+    min-width: 270px;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.sidebar-sections {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.sidebar-section {
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    margin-bottom: 6px;
+    background: #fff;
+}
+
+.sidebar-heading {
+    margin: 0;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.sidebar-heading button {
+    display: block;
+    width: 100%;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 4px 4px 0 0;
+    background: #f5f5f5;
+    text-align: left;
+}
+
+.sidebar-heading button:hover {
+    background: #ebebeb;
+}
+
+.sidebar-heading button::before {
+    content: "\25be";
+    display: inline-block;
+    width: 1em;
+    transition: transform .15s;
+}
+
+.sidebar-heading button.collapsed {
+    border-radius: 4px;
+}
+
+.sidebar-heading button.collapsed::before {
+    transform: rotate(-90deg);
+}
+
+.sidebar-heading small {
+    font-weight: normal;
+    color: #777;
+}
+
+.sidebar-pane > .panel-body {
+    padding: 8px 6px;
+}
+
+#alert_placeholder {
+    flex: none;
+    max-height: 35%;
+    overflow: auto;
+}
+
+.app-center {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.app-center > .tab-content {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+#svgPanel.active {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+#simulatePanel.active {
+    height: 100%;
+    overflow: auto;
+}
+
+.svg-host {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.rect-color {
+    width: auto;
+}
+
+.table > tbody > tr > td {
+    border-top: none;
+    padding: 2px;
+}
+
+.table > tbody > tr > td > input[type="number"], .number {
+    width: 60px;
+}
+
+/* Keep interaction widths constant when the SVG scales. */
+.selectionHitArea {
+    stroke: transparent;
+    stroke-width: 12px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    fill: none;
+    pointer-events: stroke;
+    cursor: pointer;
+}
+
+.hoverPath {
+    stroke: #005bb5;
+    stroke-width: 2px;
+    fill: none;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+}
+
+.selectedPath {
+    stroke: #0080ff;
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+    fill: none;
+}
+
+.combinedGeometry {
+    stroke: none;
+    fill: #000000;
+}
+
+.tabsGeometry {
+    stroke: none;
+    fill: #ff0000;
+}
+
+.toolPath {
+    stroke: #ffff00;
+    fill: none;
+}
+
+.choose-file {
+    position: relative;
+    overflow: hidden;
+    display: inline-block;
+}
+
+.choose-file input[type=file] {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 100%;
+    min-height: 100%;
+    font-size: 999px;
+    text-align: right;
+    filter: alpha(opacity=0);
+    opacity: 0;
+    outline: none;
+    background: white;
+    cursor: inherit;
+    display: block;
+}
+
+.svg-zoom-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+}
+
+.svg-zoom-level {
+    min-width: 54px;
+    text-align: center;
+}
+
+#MainSvg {
+    display: block;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+}
+
+#MainSvg.is-panning, #MainSvg.is-panning * {
+    cursor: grabbing !important;
+}
+
+#MainSvg.rect-select-mode, #MainSvg.rect-select-mode *,
+#MainSvg.is-rect-selecting, #MainSvg.is-rect-selecting * {
+    cursor: crosshair !important;
+}
+
+.selectionRect {
+    fill: rgba(0, 128, 255, .08);
+    stroke: #0080ff;
+    stroke-width: 1px;
+    stroke-dasharray: 4 3;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+}
+
+.svg-file-list {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0 0;
+}
+
+.svg-file-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.svg-file-name {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 0;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.svg-file-selection {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0 0 8px 20px;
+}
+
+.svg-color-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 1px solid #777;
+    vertical-align: middle;
+    margin-right: 3px;
+}
+
+.laserCutGeometry {
+    stroke: #000000;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+    fill: none;
+}
+
+.generator-launch, .test-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 8px 0;
+}
+
+.generator-dialog {
+    width: 1050px;
+    max-width: 95vw;
+}
+
+.generator-dialog .modal-body {
+    max-height: calc(100vh - 180px);
+    overflow-y: auto;
+}
+
+.font-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 2px;
+}
+
+.font-choice {
+    white-space: normal;
+    text-align: left;
+    font-size: 13px;
+}
+
+.font-choice img {
+    display: block;
+    width: 100%;
+    height: 32px;
+}
+
+.font-choice.active {
+    border-color: #337ab7;
+    background: #e7f2ff;
+}
+
+.generator-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 260px;
+    padding: 12px;
+    border: 1px solid #ccc;
+    background: #fff;
+}
+
+.generator-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.material-preview { height: 330px; }
+.generator-dimensions { margin: 8px 0; font-weight: bold; }
+.test-values { max-height: 180px; overflow-y: auto; margin-bottom: 6px; }
+.test-value-row { display: flex; gap: 4px; margin-bottom: 4px; }
+.test-value-row input { min-width: 0; }

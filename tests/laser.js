@@ -1,0 +1,142 @@
+// Run with node tests/laser.js. No additional packages are required.
+var assert = require('assert');
+var fs = require('fs');
+var vm = require('vm');
+var context = vm.createContext({ console: console, setTimeout: setTimeout, clearTimeout: clearTimeout });
+vm.runInContext('var self = this; var navigator = { userAgent: "node" };', context);
+['lib/knockout-3.1.0.js', 'lib/clipper_unminified-6.1.3.2.js', 'js/path.js', 'js/Cam.js', 'api/js/data.js', 'api/js/geometry.js', 'api/js/cam.js', 'js/UnitConverter.js', 'js/SvgViewModel.js', 'js/MaterialViewModel.js', 'js/OperationsViewModel.js', 'js/GcodeConversionViewModel.js'].forEach(function (file) {
+    vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
+});
+vm.runInContext(`
+var alerts = [];
+function showAlert(message) { alerts.push(message); }
+function tutorial() {}
+var renderPath = null;
+var tool = new ToolModel();
+var svg = new SvgViewModel();
+var material = { matUnits: ko.observable('mm'), matZSafeMove: { toInch: function () { return .1; } }, matTopZ: { toInch: function () { return 0; } } };
+var tabs = { tabs: ko.observableArray([]), maxCutDepth: { toInch: function () { return 0; } } };
+var ops = { operations: ko.observableArray([]), minX: ko.observable(0), maxX: ko.observable(0), minY: ko.observable(0), maxY: ko.observable(0) };
+var group = { path: function () { return { attr: function () { return { remove: function () {} }; } }; } };
+var g = new GcodeConversionViewModel({}, {}, material, tool, ops, tabs);
+function makeOperation() {
+    return new Operation({}, {}, svg, material, ops, tool, group, group, [], function () { g.generateGcode(); }, true);
+}
+var op = makeOperation();
+op.camOp('Laser');
+op.laserRate(600);
+op.laserPower(25);
+ops.operations.push(op);
+var paths = [{ path: [{ X: 0, Y: 0 }, { X: 100000, Y: 0 }, { X: 100000, Y: 0 }, { X: 100000, Y: 100000 }] }, { path: [{ X: 200000, Y: 0 }, { X: 300000, Y: 0 }] }];
+op.toolPaths(paths);
+g.returnTo00(true);
+g.generateGcode();
+`, context);
+function read(expression) { return vm.runInContext(expression, context); }
+assert.equal(read('new MaterialViewModel().matUnits()'), 'mm');
+assert.equal(read('new MaterialViewModel().matThickness()'), 25.4);
+assert.equal(read('tool.units()'), 'mm');
+assert.equal(read('tool.diameter()'), 1);
+assert.equal(read('tool.cutRate()'), 120);
+assert.equal(read('tool.passDepth()'), .25);
+assert.equal(read('jscut.data.cleanTool().passDepth'), .25);
+assert.equal(read('jscut.data.cleanTool().cutRate'), 120);
+assert.equal(read('makeOperation().units()'), 'mm');
+assert.equal(read('makeOperation().laserRate()'), 120);
+assert.equal(read('jscut.data.cleanMaterial().units'), 'mm');
+assert.equal(read('jscut.data.cleanTool().units'), 'mm');
+assert.equal(read('jscut.data.cleanTool().diameter'), 1);
+assert.equal(read('jscut.data.cleanTool().stepover'), .4);
+assert.equal(read('jscut.data.cleanOperation().laserRate'), 120);
+assert.equal(read('jscut.data.cleanOperation().cutDepth'), .25);
+assert.equal(read('jscut.data.cleanTool({ units: "inch" }).diameter'), 1 / 25.4);
+read('var inchMaterial = new MaterialViewModel(); inchMaterial.fromJson({ units: "inch", thickness: 1, clearance: .1 });');
+assert.equal(read('inchMaterial.matUnits()'), 'inch');
+assert.equal(read('inchMaterial.matZSafeMove.toInch()'), .1);
+var gcode = read('g.gcode()');
+assert.match(gcode, /^M5 S0/);
+// F and S are modal: only the first cut after each M4 S0 states them, with no float noise.
+gcode.split('M4 S0\r\n').slice(1).forEach(function (chunk) {
+    var cuts = chunk.split('\r\n').filter(function (line) { return /^G1 /.test(line); });
+    assert.match(cuts[0], / F[\d.]+ S[\d.]+$/);
+    cuts.slice(1).forEach(function (line) { assert.doesNotMatch(line, / [FS]/); });
+});
+assert.doesNotMatch(gcode, /[FS]\d+\.\d{5,}/);
+assert.match(gcode, /M4 S0\r\nG1 X.* F600 S250\r\n/);
+assert.doesNotMatch(gcode, / Z|M3|NaN|Infinity/);
+assert.match(gcode, /M5 S0\r\nG0 X/);
+assert.match(gcode, /M5 S0\r\n\r\n; Return to 0,0\r\nG0 X0 Y0/);
+assert.equal((gcode.match(/M4 S0/g) || []).length, 2);
+assert.equal((gcode.match(/G1 /g) || []).length, 3); // Duplicate coordinates do not dwell with power.
+read('op.laserPower(75)');
+assert.match(read('g.gcode()'), / S750\r\n/);
+read('g.laserMaxS(255)');
+assert.match(read('g.gcode()'), / S191.25\r\n/);
+read('op.units("inch")');
+assert.ok(Math.abs(read('op.laserRate()') - 600 / 25.4) < 1e-9);
+assert.match(read('g.gcode()'), /F600 /);
+read('g.units("inch")');
+assert.match(read('g.gcode()'), /G20/);
+assert.match(read('g.gcode()'), /F23.622/);
+read('op.laserPasses(3)');
+assert.equal((read('g.gcode()').match(/M4 S0/g) || []).length, 6);
+assert.match(read('g.gcode()'), /M5 S0\r\n; Laser pass 2 of 3\r\nG0/);
+assert.match(read('g.gcode()'), /; Laser pass 3 of 3/);
+read('var second = makeOperation(); second.camOp("Laser"); second.name("Second"); second.laserRate(300); second.laserPower(100); second.laserPasses(2); second.toolPaths(paths); ops.operations.push(second); g.generateGcode();');
+assert.match(read('g.gcode()'), /F11.811.* S255\r\n/);
+assert.match(read('g.gcode()'), /F23.622 S191.25\r\n/);
+assert.equal((read('g.gcode()').match(/M4 S0/g) || []).length, 10);
+read('ops.operations.remove(second); g.generateGcode();');
+read('var saved = op.toJson(); var restored = makeOperation(); restored.fromJson(saved);');
+assert.equal(read('restored.camOp()'), 'Laser Cut');
+assert.equal(read('restored.laserPower()'), 75);
+assert.equal(read('restored.laserPasses()'), 3);
+read('var oldSettings = op.toJson(); delete oldSettings.laserPasses; var oldOp = makeOperation(); oldOp.fromJson(oldSettings);');
+assert.equal(read('oldOp.laserPasses()'), 1);
+[0, -1, 1.5, 1001, NaN, Infinity, ''].forEach(function (passes) {
+    context.badPasses = passes;
+    read('op.laserPasses(badPasses); g.generateGcode();');
+    assert.equal(read('g.gcode()'), '');
+});
+read('op.laserPasses(1)');
+assert.equal(read('restored.laserRate()'), read('op.laserRate()'));
+read('var optionsSaved = g.toJson(); g.laserMaxS(1000); g.fromJson(optionsSaved);');
+assert.equal(read('g.laserMaxS()'), 255);
+[-1, 101, NaN, Infinity].forEach(function (power) {
+    context.badPower = power;
+    read('op.laserPower(badPower); g.generateGcode();');
+    assert.equal(read('g.gcode()'), '');
+});
+read('op.laserPower(0);');
+assert.match(read('g.gcode()'), /G1 .* S0\r\n/);
+read('op.laserRate(0)');
+assert.equal(read('g.gcode()'), '');
+read('op.laserRate(600); g.laserMaxS(0);');
+assert.equal(read('g.gcode()'), '');
+read('g.laserMaxS(1000); op.enabled(false)');
+assert.equal(read('g.gcode()'), '');
+read('op.enabled(true); var mill = makeOperation(); mill.toolPaths(paths); ops.operations.push(mill); g.generateGcode();');
+assert.equal(read('g.gcode()'), '');
+assert.match(read('alerts[alerts.length - 1]'), /separate jobs/);
+read('op.enabled(false); g.generateGcode();');
+assert.match(read('g.gcode()'), /G1 Z/);
+assert.doesNotMatch(read('g.gcode()'), /M4/);
+var header = read('jscut.cam.getGcodeHeader({}, {}, { laser: true })');
+assert.match(header, /^M5 S0\r\nG21\r\nG90\r\nG94/);
+assert.doesNotMatch(header, / Z/);
+var apiCode = read('jscut.cam.getOperationGcode(0, { camOp: "Laser", units: "mm", laserRate: 1200, laserPower: 50 }, {}, {}, { laser: true, laserMaxS: 255 }, paths)');
+assert.match(apiCode, /F1200 S127.5\r\n/);
+assert.equal((apiCode.match(/M4 S0/g) || []).length, 2);
+var apiPasses = read('jscut.cam.getOperationGcode(0, { camOp: "Laser", units: "mm", laserRate: 1200, laserPower: 50, laserPasses: 3 }, {}, {}, { laser: true }, paths)');
+assert.equal((apiPasses.match(/M4 S0/g) || []).length, 6);
+assert.match(apiPasses, /M5 S0\r\n; Laser pass 2 of 3\r\nG0/);
+assert.throws(function () { read('jscut.cam.getOperationGcode(0, { camOp: "Laser", laserPasses: 0 }, {}, {}, { laser: true }, paths)'); }, /whole number/);
+assert.throws(function () { read('jscut.cam.getOperationGcode(0, { camOp: "Laser" }, {}, {}, {}, paths)'); }, /separate jobs/);
+assert.throws(function () { read('jscut.priv.cam.getLaserGcode({ paths: paths, cutFeed: 10, laserPower: 10, laserMaxS: 1000, scale: 1, offsetX: NaN, offsetY: 0, decimal: 4 })'); }, /finite/);
+assert.equal(read('jscut.cam.getCamPaths({ camOp: "Laser", geometries: [[[{X:0,Y:0},{X:100,Y:0},{X:100,Y:100}]]] }, {}).length'), 1);
+assert.equal(read('jscut.cam.getCamPaths({ camOp: "Laser", geometries: [] }, {}).length'), 0);
+assert.equal(read('jscut.priv.cam.laser([[{ X: 0, Y: 0 }, { X: 10, Y: 0 }, { X: 10, Y: 10 }], [{ X: 30, Y: 0 }, { X: 40, Y: 0 }, { X: 40, Y: 10 }]]).length'), 2);
+read('ops.operations.remove(mill); op.enabled(true); op.combinedGeometry = []; op.generateToolPath();');
+assert.equal(read('op.toolPaths().length'), 0);
+assert.equal(read('g.gcode()'), '');
+console.log('Laser generation, travel shutdown, units, persistence, per-operation passes, validation, API, and milling regression checks passed.');
