@@ -2,7 +2,7 @@
 
 Browser-based CAM that turns SVG drawings into G-code for CNC milling and GRBL laser cutters.
 
-jsCAM is a revival of [jscut](https://github.com/tbfleming/jscut) by Todd Fleming. jscut is no longer developed. jsCAM keeps its code base, its milling operations and its settings format, and brings it up to date: laser output, a multi-file workspace, better selection tools and generators. It also adds a fixed tabbed interface, an offline app with no cloud integrations, and tests.
+jsCAM is a revival of [jscut](https://github.com/tbfleming/jscut) by Todd Fleming. jscut is no longer developed. jsCAM keeps its code base, its milling operations and its settings format, and brings it up to date: laser output, a multi-file workspace, better selection tools and generators. It also adds a fixed layout with foldable sections, an offline app with no cloud integrations, and tests.
 
 ## Features
 
@@ -18,7 +18,7 @@ Inherited from jscut:
 **Operations**
 
 - **Laser Cut** follows the selected open and closed paths as drawn. It adds no polygon union or closing segments, so single-line lettering works.
-- **Laser Engrave** fills areas with inward contours, one island at a time. Holes are left unengraved.
+- **Laser Engrave** fills areas with inward contours, one island at a time. Holes are left unengraved. Stroke-only shapes, such as single-line text, are followed as lines instead of being closed into areas.
 - Each laser operation has its own speed, power (%), pass count (1–1000) and line spacing.
 - Laser output targets GRBL 1.1 dynamic laser mode (`M4`, `$32=1`):
   - the laser is off on every travel;
@@ -38,6 +38,7 @@ Inherited from jscut:
 - **Rectangle select**:
   - a shape inside the rectangle is selected whole;
   - a shape crossing its edge is cut to the closed area it shares with the rectangle, ready to pocket;
+  - a stroke-only shape crossing it keeps only its lines inside;
   - by default the rectangle takes only filled shapes, or you can pick all shapes or a single color.
 - Zoom around the pointer with the mouse wheel, pan by dragging, and a reset-view button.
 - Larger, padded click targets and hover feedback on thin strokes.

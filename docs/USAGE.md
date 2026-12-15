@@ -14,7 +14,7 @@ Use the mouse wheel over the drawing to zoom around the pointer, or the +/− bu
 
 Every visible filled shape touching the rectangle is added to the selection. Stroke-only shapes (a board outline, pad rings) are left out by default, because the area they enclose would cover the whole rectangle. The list next to the button switches to **All shapes** or to a single color (fill or stroke).
 
-A shape wholly inside is selected as it is. A shape crossing the rectangle edge is selected as the closed area it shares with the rectangle (using its fill rule), so it can be pocketed directly; a stroke with no area there (an open line) is skipped. Already selected shapes are left as they are, so several rectangles can be combined; click a shape to deselect it.
+A shape wholly inside is selected as it is. A shape crossing the rectangle edge is selected as the closed area it shares with the rectangle (using its fill rule), so it can be pocketed directly. A stroke-only shape (no fill) keeps only its lines inside the rectangle. Already selected shapes are left as they are, so several rectangles can be combined; click a shape to deselect it, or use **Deselect all** next to the button.
 
 ## Multiple SVG files
 
@@ -43,7 +43,7 @@ The output targets **GRBL 1.1 dynamic laser mode** (`M4`) with laser mode alread
 
 Jobs start with `M5 S0`. Each contour travels with the laser off, arms with `M4 S0` and applies its power on an actual `G1` XY move. F and S are modal: they appear on the first cut of each contour only, in their shortest form (`F600 S250`). Each contour ends with `M5 S0`, including before return-to-origin and program end. Duplicate coordinates at output precision are skipped. Power scales linearly against maximum S (25% of 1000 gives `S250`). Invalid speed, power, maximum S or coordinates clear the export and show an error. A job is limited to 2,000,000 laser moves.
 
-**Laser Cut** follows the selected open and closed paths as drawn, including single-line lettering, without polygon union or invented closing segments. **Laser Engrave** fills the area with successive inward contours, like Pocket, using its line spacing instead of the tool diameter. Each island is filled completely before the next; holes stay unengraved. Each pass repeats all contours of the operation. Old `Laser` settings load as Laser Cut.
+**Laser Cut** follows the selected open and closed paths as drawn, including single-line lettering, without polygon union or invented closing segments. **Laser Engrave** fills the area with successive inward contours, like Pocket, using its line spacing instead of the tool diameter. Each island is filled completely before the next; holes stay unengraved. Shapes painted with a stroke and no fill (single-line text) are followed as drawn, never closed into areas, so one operation can engrave filled outlines and stroked lettering together. Each pass repeats all contours of the operation. Old `Laser` settings load as Laser Cut.
 
 Laser operations do not handle raster images, kerf compensation, depth passes, ramps or tabs, and emit no Z moves: set focus on the machine. Export laser and milling operations as separate jobs by disabling the other type. The 3D simulation does not show laser power; inspect the XY paths and the G-code.
 

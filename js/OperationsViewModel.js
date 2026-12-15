@@ -119,7 +119,9 @@ function Operation(miscViewModel, options, svgViewModel, materialViewModel, oper
     self.margin = ko.observable("0.0");
     self.width = ko.observable("0.0");
     self.combinedGeometry = [];
+    self.engraveLines = [];
     self.combinedGeometrySvg = null;
+    self.engraveLinesSvg = null;
     self.toolPaths = ko.observable([]);
     self.toolPathSvg = null;
 
@@ -138,6 +140,10 @@ function Operation(miscViewModel, options, svgViewModel, materialViewModel, oper
     }
 
     self.removeCombinedGeometrySvg = function() {
+        if (self.engraveLinesSvg) {
+            self.engraveLinesSvg.remove();
+            self.engraveLinesSvg = null;
+        }
         if (self.combinedGeometrySvg) {
             self.combinedGeometrySvg.remove();
             self.combinedGeometrySvg = null;
@@ -162,6 +168,8 @@ function Operation(miscViewModel, options, svgViewModel, materialViewModel, oper
             v = "hidden";
         if (self.combinedGeometrySvg)
             self.combinedGeometrySvg.attr("visibility", v);
+        if (self.engraveLinesSvg)
+            self.engraveLinesSvg.attr("visibility", v);
         if (self.toolPathSvg)
             self.toolPathSvg.attr("visibility", v);
     });
@@ -195,16 +203,21 @@ function Operation(miscViewModel, options, svgViewModel, materialViewModel, oper
         self.removeToolPaths();
 
         var all = [];
+        var lines = [];
         for (var i = 0; i < self.rawPaths.length; ++i) {
             // Cutting follows the selected strokes, not their filled area.
             // Polygon simplification discards open two-point lines and can
-            // remove internal strokes when shapes are unioned.
-            var geometry = jscut.priv.path.getClipperPathsFromRawPath(self.rawPaths[i], svgViewModel.scalePath, svgViewModel.pxPerInch(), self.isLaserCut(), function (msg) {
+            // remove internal strokes when shapes are unioned. Laser Engrave
+            // fills areas but follows stroke-only shapes (single-line text)
+            // as drawn: closing them would engrave invented polygons.
+            var asLines = self.isLaserCut() || (self.camOp() == "Laser Engrave" && self.rawPaths[i].strokeOnly);
+            var geometry = jscut.priv.path.getClipperPathsFromRawPath(self.rawPaths[i], svgViewModel.scalePath, svgViewModel.pxPerInch(), asLines, function (msg) {
                 showAlert(msg, "alert-warning");
             });
             if (geometry != null)
-                all.push(geometry);
+                (asLines && !self.isLaserCut() ? lines : all).push(geometry);
         }
+        self.engraveLines = [].concat.apply([], lines);
 
         if (self.isLaserCut())
             self.combinedGeometry = [].concat.apply([], all);
@@ -250,6 +263,10 @@ function Operation(miscViewModel, options, svgViewModel, materialViewModel, oper
             if (path != null)
                 self.combinedGeometrySvg = combinedGeometryGroup.path(path).attr("class", self.isLaserCut() ? "laserCutGeometry" : "combinedGeometry");
         }
+        if (self.engraveLines.length != 0) {
+            var linePath = jscut.priv.path.getSnapPathFromClipperPaths(self.engraveLines, svgViewModel.pxPerInch());
+            self.engraveLinesSvg = combinedGeometryGroup.path(linePath).attr("class", "laserCutGeometry");
+        }
 
         if (options.profile)
             console.log("recombine: " + (Date.now() - startTime));
@@ -287,7 +304,7 @@ function Operation(miscViewModel, options, svgViewModel, materialViewModel, oper
         }
         else if (self.camOp() == "Laser Engrave") {
             try {
-                self.toolPaths(jscut.priv.cam.laserEngrave(geometry, self.laserSpacing.toInch() * jscut.priv.path.inchToClipperScale));
+                self.toolPaths(jscut.priv.cam.laserEngrave(geometry, self.laserSpacing.toInch() * jscut.priv.path.inchToClipperScale).concat(jscut.priv.cam.laser(self.engraveLines, false)));
             }
             catch (e) {
                 generatingToolpath = false;

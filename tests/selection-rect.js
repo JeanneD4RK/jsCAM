@@ -31,6 +31,12 @@ function points(path) {
 run('var P = jscut.priv.path; var rect = { x: 0, y: 0, width: 48, height: 48 }; function fail(msg) { throw new Error(msg); }');
 var squarePath = [['M', 24, 24], ['L', 72, 24, 72, 72, 24, 72, 24, 24]];
 context.squarePath = squarePath;
+// Stroke-only paths crossing the edge are cut as lines, not closed into areas.
+var cutLines = points(json('P.intersectSnapPathWithRect([["M", 10, 10], ["L", 90, 10, 90, 20]], true, rect, 96, fail, true)'));
+assert.equal(cutLines.length, 1);
+assert.equal(cutLines[0].length, 2);
+assert.deepEqual(cutLines[0].map(function (p) { return p.X; }).sort(function (a, b) { return a - b; }), [10, 48]);
+assert.equal(run('P.intersectSnapPathWithRect([["M", 60, 60], ["L", 90, 90]], true, rect, 96, fail, true)'), null);
 // Wholly inside: returned unchanged, even when open.
 assert.deepEqual(json('P.intersectSnapPathWithRect([["M", 1, 1], ["L", 10, 10]], true, rect, 96, fail)'), [['M', 1, 1], ['L', 10, 10]]);
 // Crossing the edge: a closed quarter square, closed explicitly.
@@ -85,6 +91,8 @@ var inside = addShape([['M', 10, 10], ['L', 20, 10, 20, 20]]);
 var crossing = addShape([['M', 24, 24], ['L', 72, 24, 72, 72, 24, 72, 24, 24]]);
 var line = addShape([['M', 10, 30], ['L', 90, 30]]);
 var outside = addShape([['M', 200, 200], ['L', 210, 210]]);
+function paint(source, fill, stroke) { source.node.style = { opacity: '1', fill: fill, fillOpacity: '1', stroke: stroke, strokeOpacity: '1', strokeWidth: '1' }; }
+[inside, crossing, line, outside].forEach(function (source) { paint(source, 'rgb(0, 0, 0)', 'none'); });
 var material = new MaterialViewModel();
 var selection = new SelectionViewModel(new SvgViewModel(), material, selectionGroup, hitGroup, null);
 selection.rectColor(selection.RECT_ALL);
@@ -106,7 +114,6 @@ assert.equal(run('selection.selNumSelected()'), 1);
 // whose area would cover the whole rectangle.
 run(`
 selection.clearSelection();
-function paint(source, fill, stroke) { source.node.style = { opacity: '1', fill: fill, fillOpacity: '1', stroke: stroke, strokeOpacity: '1', strokeWidth: '1' }; }
 paint(inside, 'none', 'rgb(0, 0, 255)'); paint(crossing, 'rgb(0, 0, 0)', 'none'); paint(line, 'none', 'rgb(0, 0, 255)'); paint(outside, 'none', 'rgb(0, 0, 255)');
 selection.rectColor('#000000');
 var black = selection.selectInRect({ x: 0, y: 0, width: 48, height: 48 });
@@ -117,13 +124,29 @@ assert.equal(run('selected[0].data("selectionSource") === crossing'), true);
 // crossing the rectangle would otherwise fill it entirely.
 run(`
 selection.clearSelection();
-var board = addShape([['M', 0, 0], ['L', 100, 0, 100, 100, 0, 100, 0, 0]]);
+var board = addShape([['M', 1, 1], ['L', 100, 1, 100, 100, 1, 100, 1, 1]]);
 paint(board, 'none', 'rgb(0, 0, 255)');
 selection.rectColor(undefined);
 var filled = selection.selectInRect({ x: 0, y: 0, width: 48, height: 48 });
 `);
 assert.equal(run('filled'), 1);
 assert.equal(run('selected[0].data("selectionSource") === crossing'), true);
+// A stroke-only line crossing the edge is kept as its inside part, marked
+// so Laser Engrave follows it instead of filling it.
+run(`
+selection.clearSelection();
+paint(line, 'none', 'rgb(0, 0, 255)');
+selection.rectColor('#0000ff');
+var strokes = selection.selectInRect({ x: 0, y: 0, width: 48, height: 48 });
+var strokeRaw = selection.getRawPaths(function (path) { return path; });
+`);
+assert.equal(run('strokes'), 3); // inside, line and the board outline; outside is out of reach.
+assert.equal(run('strokeRaw.every(function (raw) { return raw.strokeOnly === true; })'), true);
+run('function rawOf(source) { var i = selected.findIndex(function (p) { return p.data("selectionSource") === source; }); return strokeRaw[i].path; }');
+assert.deepEqual(bounds(points(json('rawOf(line)'))), { x: 10, y: 30, width: 38, height: 0 });
+// The outline stays two edge lines instead of filling the rectangle.
+assert.deepEqual(bounds(points(json('rawOf(board)'))), { x: 1, y: 1, width: 47, height: 47 });
+assert.equal(run('rawOf(board).filter(function (c) { return c[0] == "M"; }).length'), 2);
 assert.equal(run('selection.rectColors()[0]'), 'all');
 run('selection.toggleRectMode();');
 assert.equal(run('selection.rectMode()'), true);

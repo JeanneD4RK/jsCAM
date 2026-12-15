@@ -98,4 +98,22 @@ assert.match(run('alerts[alerts.length-1]'), /spacing/);
 run('engraveOp.laserSpacing(1); engraveOp.generateToolPath();');
 assert.ok(run('engraveOp.toolPaths().length') > 1);
 assert.equal(run('typeof Module'), 'undefined');
+// Stroke-only shapes (single-line text) are followed as drawn, never closed
+// into areas; filled shapes in the same operation are still filled.
+run(`
+var mixed = new Operation({}, {}, svg, material, ops, tool, group, group, [], function () {}, true);
+mixed.fromJson({ rawPaths: [
+    { path: [['M',0,0],['L',96,0,96,48,0,48,0,0]], nonzero: true },
+    { path: [['M',200,0],['L',200,40,230,40]], nonzero: true, strokeOnly: true },
+    { path: [['M',300,0],['L',340,0,340,40,300,40,300,0]], nonzero: true, strokeOnly: true }
+], camOp: 'Laser Engrave', units: 'mm' });
+mixed.laserSpacing(1);
+mixed.generateToolPath();
+var mixedPaths = mixed.toolPaths();
+var stroke = mixedPaths[mixedPaths.length - 2].path, ring = mixedPaths[mixedPaths.length - 1].path;
+`);
+assert.equal(run('mixed.toJson().rawPaths[1].strokeOnly'), true);
+assert.equal(run('stroke.length'), 3); // No invented closing segment.
+assert.equal(run('ring.length'), 5); // A closed stroke is one line, not a filled square.
+assert.ok(run('mixedPaths.length') > 3); // The filled rectangle is still filled.
 console.log('Laser modes: contour cutting, pocket fill, spacing, holes, disconnected shapes, power-off travel, units, persistence, legacy settings, and mixed laser jobs passed.');

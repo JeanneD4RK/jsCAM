@@ -187,8 +187,9 @@ jscut.priv.path = jscut.priv.path || {};
     // Part of a linear snap.svg path inside an axis-aligned rectangle
     // { x, y, width, height }. A path wholly inside is returned as it is.
     // Otherwise the result is the closed area the path and the rectangle have
-    // in common (filled with the path's fill rule), or null when there is none.
-    jscut.priv.path.intersectSnapPathWithRect = function (path, nonzero, rect, pxPerInch, alertFn) {
+    // in common (filled with the path's fill rule), or, for an open (stroke
+    // only) path, its lines cut at the rectangle edge; null when there is none.
+    jscut.priv.path.intersectSnapPathWithRect = function (path, nonzero, rect, pxPerInch, alertFn, open) {
         var geometry = jscut.priv.path.getClipperPathsFromSnapPath(path, pxPerInch, alertFn);
         if (geometry == null)
             return null;
@@ -199,6 +200,27 @@ jscut.priv.path = jscut.priv.path || {};
         });
         if (inside)
             return path;
+        if (open) {
+            // Clipper 6.1 drops the last segment of an open path that ends on
+            // its start point: give it two halves with distinct ends instead.
+            var lines = [];
+            geometry.forEach(function (line) {
+                var first = line[0], last = line[line.length - 1];
+                if (line.length > 2 && first.X == last.X && first.Y == last.Y) {
+                    var k = Math.floor(line.length / 2);
+                    lines.push(line.slice(0, k + 1), line.slice(k));
+                }
+                else
+                    lines.push(line);
+            });
+            var c = new ClipperLib.Clipper();
+            c.AddPaths(lines, ClipperLib.PolyType.ptSubject, false);
+            c.AddPaths(region, ClipperLib.PolyType.ptClip, true);
+            var tree = new ClipperLib.PolyTree();
+            c.Execute(ClipperLib.ClipType.ctIntersection, tree, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+            lines = ClipperLib.Clipper.OpenPathsFromPolyTree(tree).filter(function (line) { return line.length >= 2; });
+            return lines.length == 0 ? null : jscut.priv.path.getSnapPathFromClipperPaths(lines, pxPerInch);
+        }
         geometry = jscut.priv.path.simplifyAndClean(geometry, nonzero ? ClipperLib.PolyFillType.pftNonZero : ClipperLib.PolyFillType.pftEvenOdd);
         geometry = jscut.priv.path.clip(geometry, region, ClipperLib.ClipType.ctIntersection);
         if (geometry.length == 0)

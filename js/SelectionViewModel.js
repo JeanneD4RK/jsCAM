@@ -192,13 +192,16 @@ function SelectionViewModel(svgViewModel, materialViewModel, selectionGroup, hit
 
     // Select a source, or only its part inside rect (selection coordinates).
     // A shape crossing the rectangle edge becomes the closed area it shares
-    // with the rectangle, ready to pocket.
+    // with the rectangle, ready to pocket; a stroke-only shape keeps only
+    // its lines inside the rectangle. Stroke-only shapes are marked so Laser
+    // Engrave follows them as lines instead of filling them as areas.
     function addSource(source, rect) {
         var alertFn = function (msg) { showAlert(msg, "alert-warning"); };
         var path = getPath(source, alertFn);
         var evenodd = source.attr("fill-rule") == "evenodd";
+        var strokeOnly = sourceColors(source, null, ["fill"]).length == 0 && sourceColors(source, null, ["stroke"]).length > 0;
         if (path != null && rect)
-            path = jscut.priv.path.intersectSnapPathWithRect(path, !evenodd, rect, svgViewModel.pxPerInch(), alertFn);
+            path = jscut.priv.path.intersectSnapPathWithRect(path, !evenodd, rect, svgViewModel.pxPerInch(), alertFn, strokeOnly);
         if (path == null)
             return false;
         var newPath = selectionGroup.path(path);
@@ -206,6 +209,8 @@ function SelectionViewModel(svgViewModel, materialViewModel, selectionGroup, hit
         newPath.data("selectionSource", source);
         if (evenodd)
             newPath.attr("fill-rule", "evenodd");
+        if (strokeOnly)
+            newPath.data("strokeOnly", true);
         self.selNumSelected(self.selNumSelected() + 1);
         return true;
     }
@@ -274,10 +279,13 @@ function SelectionViewModel(svgViewModel, materialViewModel, selectionGroup, hit
     self.getRawPaths = function (transform) {
         var rawPaths = [];
         self.getSelection().forEach(function (element) {
-            rawPaths.push({
+            var rawPath = {
                 'path': transform(Snap.parsePathString(element.attr('d'))),
                 'nonzero': element.attr("fill-rule") != "evenodd",
-            });
+            };
+            if (element.data("strokeOnly"))
+                rawPath.strokeOnly = true;
+            rawPaths.push(rawPath);
         });
         return rawPaths;
     };

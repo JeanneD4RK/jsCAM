@@ -284,9 +284,8 @@ along with jscut.  If not, see <http://www.gnu.org/licenses/>.
                             <div style="display: inline-block">
                                 <button id="createOperationButton" class="btn btn-default" data-bind="click: addOperation, enable:selectionViewModel.selNumSelected()>0">Create Operation</button>
                             </div>
-                            <button type="button" class="btn btn-default" data-bind="click: selectionViewModel.clearSelection, enable: selectionViewModel.selNumSelected() > 0">Deselect all</button>
                         </div>
-                        <div style="display:table">
+                        <div style="display:table; width: 100%">
                             <div data-bind="foreach: {data: operations, afterRender: hookupOperationPopovers}">
                                 <div style="display:table-row; background-color: #f5f5f5;">
                                     <div style="display: table-cell; width: 1px; text-align:right"><button type="button" id="opShowDetail" class="btn btn-link btn-xs" aria-label="Show operation details" data-bind="click: toggleDetail, text: showDetail() ? '&#x25bc;' : '&#x25b6;', attr: {'aria-expanded': showDetail() ? 'true' : 'false'}"></button></div>
@@ -305,7 +304,7 @@ along with jscut.  If not, see <http://www.gnu.org/licenses/>.
                                     </div>
                                     <div style="display: table-cell; width: 1px; padding-right: 5px"><input id="opCutDepth" class="number" aria-label="Cut depth" type="number" step="any" data-bind="visible: camOp()!='V Pocket' && !isLaser(), value: cutDepth"></div>
                                     <div style="display: table-cell; width: 1px; padding-right: 5px"><label data-bind="visible: camOp()!='V Pocket' && !isLaser()" class="control-label">Deep</label></div>
-                                    <div style="display: table-cell; width: 1000px; padding-right: 5px; text-align:right"><a id="opGenerate" href="#" data-bind="click: generateToolPath">Generate</a></div>
+                                    <div style="display: table-cell; width: 100%; padding-right: 5px; text-align:right"><a id="opGenerate" href="#" data-bind="click: generateToolPath">Generate</a></div>
                                     </div>
                                 <div style="display:table-row" class="alert alert-danger" data-bind="visible: enabled() && camOp()=='V Pocket' && !miscViewModel.loadedCamCpp() && miscViewModel.camCppError().length == 0">
                                     <div style="display: table-cell"></div>
@@ -393,7 +392,7 @@ along with jscut.  If not, see <http://www.gnu.org/licenses/>.
                                 <button id="createTabsButton" class="btn btn-default" data-bind="click: addTab, enable:selectionViewModel.selNumSelected()>0">Create Tabs</button>
                             </div>
                         </div>
-                        <div style="display:table">
+                        <div style="display:table; width: 100%">
                             <div data-bind="foreach: {data: tabs, afterRender: hookupTabPopovers}">
                                 <div style="display:table-row">
                                     <div style="display: table-cell; width: 1px; padding-right: 5px; padding-left: 5px"><input id="tabEnabled" type="checkbox" data-bind="checked: enabled" /></div>
@@ -461,6 +460,7 @@ along with jscut.  If not, see <http://www.gnu.org/licenses/>.
                                 <button type="button" class="btn btn-default btn-sm" title="Reset view" data-bind="click: resetZoom">100%</button>
                                 <button type="button" class="btn btn-default btn-sm" title="Rectangle selection (Esc to exit)" aria-label="Rectangle selection" data-bind="click: function () { selectionViewModel.toggleRectMode(); }, css: { active: selectionViewModel.rectMode }, attr: { 'aria-pressed': String(selectionViewModel.rectMode()) }"><span class="glyphicon glyphicon-unchecked" aria-hidden="true"></span> Rectangle select</button>
                                 <select class="form-control input-sm rect-color" title="Shapes to select" aria-label="Rectangle selection filter" data-bind="visible: selectionViewModel.rectMode, options: selectionViewModel.rectColors, optionsCaption: 'Filled shapes', optionsText: function (color) { return color == selectionViewModel.RECT_ALL ? 'All shapes' : '\u25a0 ' + color; }, optionsAfterRender: function (option, color) { if (color && color != selectionViewModel.RECT_ALL) option.style.color = color; }, value: selectionViewModel.rectColor"></select>
+                                <button type="button" class="btn btn-default btn-sm" title="Deselect all" data-bind="click: selectionViewModel.clearSelection, enable: selectionViewModel.selNumSelected() > 0">Deselect all</button>
                             </div>
                         <div id="MainSvgHost" class="svg-host"><svg id="MainSvg" viewBox="0 0 500 500" preserveAspectRatio="xMidYMid meet"></svg></div>
                     </div>

@@ -38,6 +38,7 @@ html, body {
 .sidebar-sections {
     flex: 1;
     min-height: 0;
+    overflow-x: hidden;
     overflow-y: auto;
     padding-right: 2px;
 }
@@ -354,3 +355,12 @@ html, body {
 .test-values { max-height: 180px; overflow-y: auto; margin-bottom: 6px; }
 .test-value-row { display: flex; gap: 4px; margin-bottom: 4px; }
 .test-value-row input { min-width: 0; }
+
+/* Keep an operation's summary row inside the sidebar. */
+#Operations #opOperation {
+    max-width: 105px;
+}
+
+#Operations #opCutDepth {
+    width: 50px;
+}
