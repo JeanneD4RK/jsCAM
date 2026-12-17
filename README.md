@@ -55,6 +55,7 @@ Inherited from jscut:
 
 **Interface**
 
+- **Save G-code…** and **Save Settings → File…** open the system "Save as" dialog (Chrome, Edge), remembering the last folder; other browsers download the file. The G-code name defaults to the first drawing's name.
 - The page fits the window and never scrolls.
 - Settings are stacked in foldable sections: Files, Operations, Tabs and Tool on the left; Material, Size, Curves and G-code on the right. Only these two columns scroll, and folded sections are remembered.
 - Projects default to millimetres and mm/min.
@@ -81,7 +82,7 @@ Then open <http://127.0.0.1:8000/jscut.html>. Opening the file directly (`file:/
 1. **Open SVG** and click the shapes to cut (or use **Rectangle select**).
 2. In **Operations**, click **Create Operation**, choose the operation type and its settings, then **Generate**.
 3. Check the **Simulate G-code** tab and the **G-code** section (units, origin, offsets).
-4. **Save G-code**.
+4. **Save G-code…** and choose where to save it.
 
 New projects use millimetres and mm/min. See [docs/USAGE.md](docs/USAGE.md) for the full guide.
 

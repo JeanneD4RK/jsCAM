@@ -198,12 +198,12 @@ function generatedDrawing(result, filename, modal) {
 }
 var textGenerator = new TextGeneratorViewModel({
     addSvg: function (result) { generatedDrawing(result, "vector-text.svg", "#text-generator-modal"); },
-    downloadSvg: function (result) { saveAs(new Blob([result.svg], { type: "image/svg+xml" }), "vector-text.svg"); },
+    downloadSvg: function (result) { saveFile(result.svg, "vector-text.svg", "svg"); },
 });
 var materialTestGenerator = new MaterialTestViewModel({
     addSvg: function (result) { generatedDrawing(result, "material-test.svg", "#material-test-modal"); },
-    downloadSvg: function (result) { saveAs(new Blob([result.svg], { type: "image/svg+xml" }), "material-test.svg"); },
-    downloadGcode: function (result) { saveAs(new Blob([result.gcode], { type: "text/plain" }), "material-test.gcode"); },
+    downloadSvg: function (result) { saveFile(result.svg, "material-test.svg", "svg"); },
+    downloadGcode: function (result) { saveFile(result.gcode, "material-test.gcode", "gcode"); },
 }, gcodeConversionViewModel.laserMaxS);
 ko.applyBindings(textGenerator, $("#text-generator-modal")[0]);
 ko.applyBindings(materialTestGenerator, $("#material-test-modal")[0]);
@@ -234,7 +234,6 @@ ko.applyBindings(toolModel, $("#Tool")[0]);
 ko.applyBindings(operationsViewModel, $("#Operations")[0]);
 ko.applyBindings(tabsViewModel, $("#Tabs")[0]);
 ko.applyBindings(gcodeConversionViewModel, $("#GcodeConversion")[0]);
-ko.applyBindings(gcodeConversionViewModel, $("#FileGetGcode1")[0]);
 ko.applyBindings(gcodeConversionViewModel, $("#simulatePanel")[0]);
 ko.applyBindings(miscViewModel, $("#SaveSettings1")[0]);
 ko.applyBindings(miscViewModel, $("#load-local-storage-settings-modal")[0]);
@@ -802,20 +801,59 @@ function saveSettingsLocalStorage(callback) {
 
 /* Support for storing settings and gcode in local files
  */
-function saveGcodeLocalFile(callback) {
+var saveFileTypes = {
+    gcode: { description: "G-code", accept: { "text/plain": [".gcode", ".nc", ".ngc", ".gc", ".tap"] } },
+    jscut: { description: "jsCAM settings", accept: { "application/json": [".jscut", ".json"] } },
+    svg: { description: "SVG drawing", accept: { "image/svg+xml": [".svg"] } },
+};
+
+// Save text through the system "Save as" dialog where the browser offers it
+// (File System Access API: Chrome, Edge), else as a browser download.
+// Resolves to the chosen file name, or null when the user cancels.
+function saveFile(text, suggestedName, kind) {
+    var type = saveFileTypes[kind];
+    var mime = Object.keys(type.accept)[0];
+    if (typeof window.showSaveFilePicker != "function") {
+        saveAs(new Blob([text], { type: mime }), suggestedName);
+        return Promise.resolve(suggestedName);
+    }
+    return window.showSaveFilePicker({ id: "jscam-" + kind, suggestedName: suggestedName, types: [type] }).then(function (handle) {
+        return handle.createWritable().then(function (stream) {
+            return stream.write(text).then(function () { return stream.close(); });
+        }).then(function () { return handle.name; });
+    }).catch(function (e) {
+        if (e && e.name == "AbortError")
+            return null;
+        showAlert("Could not save " + suggestedName + ": " + (e && e.message ? e.message : e), "alert-danger");
+        return null;
+    });
+}
+
+// Default G-code name: the first drawing's name until the user picks one.
+function suggestedGcodeFilename() {
+    var name = gcodeConversionViewModel.gcodeFilename();
+    var files = svgFilesViewModel.files();
+    if (name == "gcode.gcode" && files.length > 0)
+        return String(files[0].name).replace(/\.svg$/i, "") + ".gcode";
+    return name;
+}
+
+function saveGcodeLocalFile() {
     if (gcodeConversionViewModel.gcode() == "") {
         showAlert("Generate a toolpath first.", "alert-danger");
         return;
     }
-    var blob = new Blob([gcodeConversionViewModel.gcode()], {type: 'text/plain'});
-    saveAs(blob, gcodeConversionViewModel.gcodeFilename());
-    callback();
+    saveFile(gcodeConversionViewModel.gcode(), suggestedGcodeFilename(), "gcode").then(function (name) {
+        if (name)
+            gcodeConversionViewModel.gcodeFilename(name);
+    });
 }
 
-function saveSettingsLocalFile(callback) {
-    var blob = new Blob([JSON.stringify(toJson())], {type: 'text/json'});
-    saveAs(blob, miscViewModel.saveSettingsFilename());
-    callback();
+function saveSettingsLocalFile() {
+    saveFile(JSON.stringify(toJson()), miscViewModel.saveSettingsFilename(), "jscut").then(function (name) {
+        if (name)
+            miscViewModel.saveSettingsFilename(name);
+    });
 }
 
 // Menu and modal buttons (no inline handlers, so the CSP can forbid inline script).
@@ -824,14 +862,14 @@ function hideModal(id) {
 }
 [
     ["#saveSettingsBrowser", function () { saveSettingsLocalStorage(hideModal('#save-settings-modal')); }],
-    ["#saveSettingsFile", function () { saveSettingsLocalFile(hideModal('#save-settings-modal')); }],
+    ["#saveSettingsFile", saveSettingsLocalFile],
     ["#deleteSettingsPrompt", function () {
         $('#load-local-storage-settings-modal').modal('hide');
         $('#delete-local-storage-settings-modal').modal('show');
     }],
     ["#loadSettingsBrowser", function () { loadSettingsLocalStorage(hideModal('#load-local-storage-settings-modal')); }],
     ["#deleteSettingsConfirm", deleteSettingsLocalStorage],
-    ["#saveGcodeFile", function () { saveGcodeLocalFile(hideModal('#save-gcode-modal')); }],
+    ["#saveGcodeFile", saveGcodeLocalFile],
     ["#openSettingsBrowser", showLoadSettingsFromLocalStorageModal],
     ["#saveSettingsLink", showSaveSettingsModal],
     ["#makeAllMm", function () { makeAllSameUnit('mm'); }],

@@ -38,7 +38,7 @@ along with jscut.  If not, see <http://www.gnu.org/licenses/>.
                 <div class="modal-header">
                     <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
                     <h4 class="modal-title" id="saveSettingsTitle">
-                        Save Settings
+                        Save Settings in Browser
                     </h4>
                 </div>
                 <div class="modal-body">
@@ -47,7 +47,6 @@ along with jscut.  If not, see <http://www.gnu.org/licenses/>.
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
                     <button type="button" class="btn btn-primary" id="saveSettingsBrowser" title="Name it preload.jscut to load it at startup">Save in browser</button>
-                    <button type="button" class="btn btn-primary" id="saveSettingsFile">Save to file</button>
                 </div>
             </div>
         </div>
@@ -91,27 +90,6 @@ along with jscut.  If not, see <http://www.gnu.org/licenses/>.
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
                     <button type="button" class="btn btn-primary" id="deleteSettingsConfirm">Delete</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Save G-code Modal -->
-    <div class="modal fade" id="save-gcode-modal" role="dialog" aria-labelledby="saveGcodeTitle" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
-                    <h4 class="modal-title" id="saveGcodeTitle">
-                        Save G-code
-                    </h4>
-                </div>
-                <div class="modal-body">
-                    <input id="FileGetGcode1" aria-label="File name" data-bind="value: gcodeFilename">
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-                    <button type="button" class="btn btn-primary" id="saveGcodeFile">Save</button>
                 </div>
             </div>
         </div>
@@ -234,8 +212,14 @@ along with jscut.  If not, see <http://www.gnu.org/licenses/>.
                         <li><a href="#" class="choose-file">File…<input type="file" id="choose-settings-file"></a></li>
                     </ul>
                 </li>
-                <li><a href="#" id="saveSettingsLink">Save Settings</a></li>
-                <li><a href="#save-gcode-modal" data-toggle="modal">Save G-code</a></li>
+                <li class="dropdown">
+                    <a href="#" class="dropdown-toggle" data-toggle="dropdown">Save Settings<strong class="caret"></strong></a>
+                    <ul class="dropdown-menu">
+                        <li><a href="#" id="saveSettingsLink">Browser storage…</a></li>
+                        <li><a href="#" id="saveSettingsFile">File…</a></li>
+                    </ul>
+                </li>
+                <li><a href="#" id="saveGcodeFile">Save G-code…</a></li>
             </ul>
         </nav>
         <div class="app-main">

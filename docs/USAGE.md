@@ -22,6 +22,8 @@ The **Files** section holds several drawings in one workspace. Each checkbox sho
 
 Operations and tabs keep their geometry and enabled state when a file is hidden or removed; only the drawing and its pending selection are affected. Use an operation's own checkbox to include or exclude it from the G-code. The Size section measures all loaded files, including hidden ones, so toggling visibility does not change the sizing reference.
 
+**Save G-code…** and **Save Settings → File…** open the system "Save as" dialog in browsers that offer it (Chrome, Edge, over HTTPS or localhost), which remembers the last folder per kind of file. Other browsers download the file instead. The G-code name defaults to the first drawing's name. **Save Settings → Browser storage…** keeps a named copy in the browser; name it `preload.jscut` to load it at startup.
+
 Saved settings include the SVG contents, file names and visibility; loading them restores the file list. Older settings still work with separately opened SVGs. SVGs are parsed inertly and stripped of scripts, animations, event and data attributes, links and external references.
 
 Each visible file has a **Select all** button and one color swatch per solid fill or stroke color among its selectable shapes, including styles inherited from groups. Duplicate colors are combined; transparent paint, definitions and hidden shapes are excluded. A swatch replaces the selection with that color's shapes in that file only. Click **Create Operation** afterwards.
